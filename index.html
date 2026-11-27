@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pembuat Soal AI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script>tailwind.config={theme:{extend:{colors:{board:'#1f3b2f',chalk:'#f2c14e'},fontFamily:{sans:['Bricolage Grotesque','system-ui','sans-serif']}}}}</script>
+<style type="text/tailwindcss">
+.in{@apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-board focus:outline-none focus:ring-2 focus:ring-chalk}
+.btn{@apply inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium disabled:opacity-50}
+.b1{@apply bg-board text-white hover:bg-emerald-900}
+.b2{@apply border border-slate-300 bg-white hover:bg-slate-50}
+.card{@apply rounded-xl border border-slate-200 bg-white p-4}
+.lb{@apply mb-1 block text-sm font-medium text-slate-700}
+.tab{@apply rounded-lg px-3 py-2 text-sm font-medium text-slate-600}
+.tab.on{@apply bg-board text-white}
+.bt{@apply rounded-lg px-3 py-2 text-sm font-medium text-slate-600}
+.bt.on{@apply bg-board text-white}
+.nav{@apply flex items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm text-emerald-50/80 hover:bg-white/10}
+.nav.on{@apply bg-white/15 text-chalk}
+</style>
+<style>
+#paper{font-family:'Times New Roman',serif;line-height:1.5}
+#paper h3{font-weight:700;margin:1rem 0 .4rem}
+#paper .q{margin:.5rem 0;break-inside:avoid}
+@media print{body *{visibility:hidden}#paper,#paper *{visibility:visible}#paper{position:absolute;left:0;top:0;width:100%;border:0}}
+</style>
+</head>
+<body class="bg-[#f3f5f2] font-sans text-slate-800">
+<div class="flex min-h-screen flex-col md:flex-row">
+  <aside class="flex shrink-0 gap-1 overflow-x-auto bg-board p-3 md:w-56 md:flex-col">
+    <div class="hidden px-3 pb-4 pt-2 text-lg font-bold text-white md:block">Pembuat Soal AI</div>
+    <button class="nav on" data-v="buat"><i data-lucide="pencil-line"></i>Buat Soal</button>
+    <button class="nav" id="nav-api"><i data-lucide="key-round"></i>Pengaturan API Key</button>
+    <button class="nav" data-v="riwayat"><i data-lucide="archive"></i>Bank Soal</button>
+    <button class="nav" data-v="kuis"><i data-lucide="radio"></i>Kuis Online</button>
+    <button class="nav" data-v="hasil"><i data-lucide="bar-chart-3"></i>Hasil Siswa</button>
+  </aside>
+
+  <main class="min-w-0 flex-1 p-4 md:p-8">
+    <!-- BUAT SOAL -->
+    <section id="v-buat" class="space-y-5">
+      <div class="flex flex-wrap gap-2">
+        <button class="tab on" data-m="umum">Soal umum</button>
+        <button class="tab" data-m="skd">SKD latihan</button>
+        <button class="tab" data-m="try">SKD try out (110 soal)</button>
+        <button class="tab" data-m="tka">TKA SD</button>
+        <button class="tab" data-m="osn">OSN SD</button>
+      </div>
+
+      <div class="card space-y-4">
+        <div id="f-umum" class="grid gap-4 md:grid-cols-2">
+          <div class="md:col-span-2"><label class="lb">Nama ujian</label><input id="judul" class="in" placeholder="Contoh: Penilaian Harian Bab 3"></div>
+          <div><label class="lb">Sekolah (opsional)</label><input id="sekolah" class="in"></div>
+          <div><label class="lb">Mata pelajaran (opsional)</label><input id="mapel" class="in"></div>
+          <div><label class="lb">Kelas / fase (opsional)</label><input id="kelas" class="in"></div>
+          <div><label class="lb">Durasi (opsional)</label><input id="durasi" class="in" placeholder="90 menit"></div>
+          <div class="md:col-span-2"><label class="lb">Materi atau bab</label><input id="materi" class="in"></div>
+          <div class="md:col-span-2"><label class="lb">Tujuan pembelajaran / kisi-kisi</label><textarea id="tujuan" rows="3" class="in"></textarea></div>
+          <div class="md:col-span-2">
+            <label class="lb">Jenis soal dan jumlahnya</label>
+            <div class="grid gap-2 sm:grid-cols-2">
+              <div class="flex items-center gap-2"><input id="n-pg" type="number" min="0" value="10" class="in w-20"><span class="text-sm">Pilihan ganda</span></div>
+              <div class="flex items-center gap-2"><input id="n-pgk" type="number" min="0" value="0" class="in w-20"><span class="text-sm">Pilihan ganda kompleks</span></div>
+              <div class="flex items-center gap-2"><input id="n-jodoh" type="number" min="0" value="0" class="in w-20"><span class="text-sm">Menjodohkan</span></div>
+              <div class="flex items-center gap-2"><input id="n-isian" type="number" min="0" value="0" class="in w-20"><span class="text-sm">Isian singkat</span></div>
+              <div class="flex items-center gap-2"><input id="n-uraian" type="number" min="0" value="0" class="in w-20"><span class="text-sm">Uraian</span></div>
+            </div>
+          </div>
+          <div class="md:col-span-2"><label class="lb">Tingkat kesulitan (centang satu atau lebih, soal dibagi merata)</label>
+            <div class="flex flex-wrap gap-x-5 gap-y-1 text-sm">
+              <label><input type="checkbox" class="lv" value="Mudah (C1-C2)"> Mudah (C1-C2)</label>
+              <label><input type="checkbox" class="lv" value="Sedang (C3)" checked> Sedang (C3)</label>
+              <label><input type="checkbox" class="lv" value="Sulit (C4)"> Sulit (C4)</label>
+              <label><input type="checkbox" class="lv" value="HOTS (C5-C6)"> HOTS (C5-C6)</label>
+            </div></div>
+          <div><label class="lb">Jumlah opsi pilihan ganda</label>
+            <select id="nopt" class="in"><option>4</option><option>5</option></select></div>
+        </div>
+
+        <div id="f-skd" class="hidden grid gap-4 md:grid-cols-2">
+          <div><label class="lb">Subtes</label>
+            <select id="subtes" class="in"><option value="twk">TWK</option><option value="tiu">TIU verbal dan numerik</option><option value="figural">TIU figural (gambar berbasis kode)</option><option value="tkp">TKP</option></select></div>
+          <div><label class="lb">Jumlah soal</label><input id="skd-n" type="number" min="1" value="10" class="in"></div>
+          <div class="md:col-span-2"><label class="lb">Aspek yang dilatih (centang satu atau lebih; soal dibagi merata)</label><div id="skd-asp" class="flex flex-wrap gap-x-5 gap-y-1 text-sm"></div></div>
+          <div class="md:col-span-2"><label class="lb">Fokus tambahan (opsional, tulis sendiri)</label><input id="skd-lain" class="in" placeholder="Contoh: hak dan kewajiban warga negara"></div>
+        </div>
+
+        <div id="f-try" class="hidden space-y-3 text-sm text-slate-600">
+          <p>Paket 110 soal dibuat bertahap dalam 9 batch: TWK 30 (5 aspek), TIU 35 (verbal 17 dan numerik 18), TKP 45 (6 aspek). Jika satu batch gagal, tekan Lanjutkan tanpa mengulang dari awal.</p>
+          <div class="grid gap-3 sm:grid-cols-3">
+            <div class="sm:col-span-3"><label class="lb">Jenis seleksi (menentukan ambang batas kelulusan)</label><select id="sel" class="in"><option value="sk">Sekolah Kedinasan TA 2026 (Kepmenpan RB 406/2026)</option><option value="man">CPNS atau lainnya (isi manual)</option></select></div>
+            <div><label class="lb">Batas TWK</label><input id="b-twk" type="number" class="in" value="65"></div>
+            <div><label class="lb">Batas TIU</label><input id="b-tiu" type="number" class="in" value="80"></div>
+            <div><label class="lb">Batas TKP</label><input id="b-tkp" type="number" class="in" value="156"></div>
+          </div>
+          <p class="text-xs">Angka bisa diubah. Untuk CPNS, isi sesuai ketentuan resmi terbaru. Status memenuhi ambang batas hanya dinilai pada Try Out penuh 110 soal.</p>
+        </div>
+
+        <div id="f-tka" class="hidden grid gap-4 md:grid-cols-2">
+          <div><label class="lb">Mata pelajaran</label><select id="tka-mp" class="in"><option>Matematika</option><option>Bahasa Indonesia</option></select></div>
+          <div><label class="lb">Durasi mengerjakan (menit)</label><input id="tka-dur" type="number" min="1" value="60" class="in"></div>
+          <div class="md:col-span-2 tk-mat"><label class="lb">Submateri (centang satu atau lebih; soal dibagi merata)</label><div id="tka-asp" class="flex flex-wrap gap-x-5 gap-y-1 text-sm"></div></div>
+          <div class="md:col-span-2 tk-mat"><label class="lb">Level kognitif (soal dibagi merata)</label><div id="tka-lv" class="flex flex-wrap gap-x-5 gap-y-1 text-sm"></div></div>
+          <div class="md:col-span-2 tk-mat"><label class="lb">Bentuk soal dan jumlahnya</label>
+            <div class="grid gap-2 sm:grid-cols-3">
+              <div class="flex items-center gap-2"><input id="t-pg" type="number" min="0" value="5" class="in w-20"><span class="text-sm">Pilihan ganda</span></div>
+              <div class="flex items-center gap-2"><input id="t-pgk" type="number" min="0" value="2" class="in w-20"><span class="text-sm">Ganda kompleks</span></div>
+              <div class="flex items-center gap-2"><input id="t-kat" type="number" min="0" value="3" class="in w-20"><span class="text-sm">Kategori (benar/salah)</span></div>
+            </div></div>
+          <div id="tk-bi" class="hidden md:col-span-2 grid gap-4">
+            <div class="grid gap-3 sm:grid-cols-3">
+              <div><label class="lb">Jumlah soal</label><input id="b-n" type="number" min="1" value="10" class="in"></div>
+              <div><label class="lb">Jumlah bacaan (opsional)</label><input id="b-jml" type="number" min="1" placeholder="otomatis" class="in"></div>
+              <div class="flex items-end pb-2"><label class="text-sm"><input type="checkbox" id="b-puisi"> Sertakan puisi</label></div>
+              <p id="b-info" class="text-xs text-slate-600 sm:col-span-3"></p>
+              <p id="b-warn" class="hidden text-xs text-amber-700 sm:col-span-3">Lebih dari 30 soal berarti banyak panggilan AI (satu per bacaan) dan lebih mudah terkena batas kuota. Pertimbangkan membuatnya bertahap.</p>
+              <div class="sm:col-span-3"><label class="text-sm"><input type="checkbox" id="b-man"> Atur bentuk soal sendiri (jumlah total untuk semua bacaan)</label>
+                <div id="b-manbox" class="mt-2 hidden grid gap-2 sm:grid-cols-3">
+                  <div class="flex items-center gap-2"><input id="b-pg" type="number" min="0" value="5" class="in w-20"><span class="text-sm">Pilihan ganda</span></div>
+                  <div class="flex items-center gap-2"><input id="b-pgk" type="number" min="0" value="2" class="in w-20"><span class="text-sm">Ganda kompleks</span></div>
+                  <div class="flex items-center gap-2"><input id="b-kat" type="number" min="0" value="3" class="in w-20"><span class="text-sm">Kategori (benar/salah)</span></div>
+                </div></div>
+            </div>
+            <div><label class="lb">Subkompetensi (centang; dibagi merata sesuai jenis teks)</label><div id="bi-asp" class="grid gap-y-1 text-sm"></div></div>
+            <p class="text-xs text-slate-500">Panjang teks 150-200 kata dan kalimat 3-7 kata mengikuti kerangka asesmen, tetapi AI sering melanggarnya: aplikasi menghitung dan menandai teks yang di luar batas agar Anda bisa mengeditnya. Puisi memuat majas personifikasi, metafora, dan hiperbola.</p>
+          </div>
+          <div class="md:col-span-2"><label class="lb">Fokus tambahan (opsional, tulis sendiri)</label><input id="tka-lain" class="in" placeholder="Contoh: KPK dan FPB"></div>
+          <p class="text-xs text-slate-500 md:col-span-2">Mengacu pada Perka BSKAP 047/H/AN/2025. Jumlah soal dan durasi resmi tidak disebut di dokumen, jadi bisa diatur sendiri. Diagram data digambar otomatis oleh aplikasi; soal yang butuh gambar bangun datar atau ruang belum didukung.</p>
+        </div>
+
+        <div id="f-osn" class="hidden grid gap-4 md:grid-cols-2">
+          <div><label class="lb">Bidang</label><select id="osn-bd" class="in"><option>Matematika</option><option>IPA</option><option>IPS</option></select></div>
+          <div><label class="lb">Tahap</label><select id="osn-th" class="in"><option value="OSN-K">OSN-K (kabupaten/kota)</option><option value="OSN-P">OSN-P (provinsi)</option><option value="Semifinal">Semifinal</option><option value="Final Teori 1">Final: Teori 1</option><option value="Final Teori 2">Final: Teori 2</option></select></div>
+          <div><label class="lb">Kelas peserta</label><select id="osn-kl" class="in"><option>IV dan V</option><option>IV</option><option>V</option></select></div>
+          <div><label class="lb">Durasi mengerjakan (menit)</label><input id="osn-dur" type="number" min="1" value="60" class="in"></div>
+          <div class="md:col-span-2 flex flex-wrap items-center gap-2"><label class="text-sm"><input type="checkbox" id="osn-cust"> Jumlah soal sendiri (proporsi tingkat mengikuti paket resmi)</label><input id="osn-n" type="number" min="1" value="10" class="in w-24 hidden"></div>
+          <p id="osn-info" class="md:col-span-2 rounded-lg bg-slate-50 p-3 text-sm text-slate-700"></p>
+          <div class="md:col-span-2"><label class="lb">Topik silabus (centang; soal dibagi merata)</label><div id="osn-top" class="grid gap-y-1 text-sm"></div></div>
+          <div class="md:col-span-2"><label class="lb">Fokus tambahan (opsional, tulis sendiri)</label><input id="osn-lain" class="in" placeholder="Contoh: pola bilangan"></div>
+          <p class="text-xs text-slate-500 md:col-span-2">Komposisi, durasi, dan bobot mengikuti Panduan OSN-SD 2026; topik mengikuti Silabus OSN-SD 2026. Definisi Mudah, Sedang, dan Sulit adalah rumusan aplikasi, bukan dari panduan. Tes praktik (eksperimen dan eksplorasi) belum tersedia, dan soal bergambar belum didukung.</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3">
+          <button id="go" class="btn b1"><i data-lucide="sparkles"></i>Buat soal</button>
+          <button id="resume" class="btn b2 hidden">Lanjutkan batch yang gagal</button>
+          <span id="prog" class="text-sm text-slate-600"></span>
+        </div>
+        <div id="bar" class="hidden h-2 overflow-hidden rounded bg-slate-200"><div id="barf" class="h-full w-0 bg-chalk transition-all"></div></div>
+        <p id="err" class="hidden rounded-lg bg-red-50 p-3 text-sm text-red-700"></p>
+      </div>
+
+      <div id="result" class="hidden space-y-4">
+        <div class="flex flex-wrap items-center gap-2">
+          <h2 class="mr-auto text-lg font-bold">Hasil soal (bisa diedit)</h2>
+          <label class="text-sm"><input type="checkbox" id="inc-key" checked> Kunci jawaban</label>
+          <label class="text-sm"><input type="checkbox" id="inc-exp"> Pembahasan</label>
+          <button id="kerja" class="btn b1">Kerjakan di layar</button>
+          <button id="tidy" class="btn b2">Rapikan rumus</button>
+          <button id="save" class="btn b2">Simpan ke Bank Soal</button>
+          <button id="word" class="btn b2">Word</button>
+          <button id="pdf" class="btn b2">PDF / Cetak</button>
+        </div>
+        <div id="editor" class="space-y-3"></div>
+        <h2 class="text-lg font-bold">Pratinjau lembar soal</h2>
+        <div id="paper" class="card overflow-x-auto bg-white p-8"></div>
+      </div>
+    </section>
+
+    <!-- RIWAYAT -->
+    <section id="v-riwayat" class="hidden space-y-4">
+      <div class="flex flex-wrap items-center gap-2">
+        <h2 class="mr-auto text-lg font-bold">Bank Soal</h2>
+        <button id="h-exp" class="btn b2">Ekspor cadangan</button>
+        <label class="btn b2 cursor-pointer">Impor cadangan<input id="h-imp" type="file" accept=".json" class="hidden"></label>
+      </div>
+      <div id="bk-info" class="space-y-2"></div>
+      <div id="bk-grp" class="flex flex-wrap gap-2"></div>
+      <details class="card">
+        <summary class="cursor-pointer text-sm font-medium">Cari dan saring di dalam kelompok ini</summary>
+        <div class="mt-3 grid gap-2 sm:grid-cols-2 md:grid-cols-4">
+          <input id="bk-q" class="in sm:col-span-2 md:col-span-4" placeholder="Cari kata pada soal, opsi, atau pembahasan">
+          <select id="bk-bidang" class="in"></select><select id="bk-tahap" class="in"></select><select id="bk-topik" class="in"></select><select id="bk-tingkat" class="in"></select>
+          <select id="bk-bentuk" class="in"></select>
+          <select id="bk-ver" class="in"><option value="">Verifikasi: semua</option><option value="1">Sudah diverifikasi</option><option value="0">Belum diverifikasi</option></select>
+          <select id="bk-tag" class="in"></select>
+        </div>
+        <button id="bk-reset" class="mt-2 text-xs underline">Hapus semua saringan</button>
+      </details>
+      <div id="bk-list" class="space-y-3"></div>
+      <button id="bk-more" class="btn b2 hidden">Tampilkan lebih banyak</button>
+    </section>
+
+    <section id="v-kuis" class="hidden"><div class="card"><h2 class="font-bold">Kuis Online</h2><p class="mt-1 text-sm text-slate-600">Segera hadir di Fase 2. Soal dari Riwayat akan bisa dipublikasikan dengan kode unik.</p></div></section>
+    <section id="v-hasil" class="hidden space-y-3"><div id="atts" class="space-y-2"></div><div class="card"><h2 class="font-bold">Hasil Siswa</h2><p class="mt-1 text-sm text-slate-600">Segera hadir di Fase 2. Rekap skor dan jawaban siswa akan tampil di sini.</p></div></section>
+  <section id="v-kerja" class="hidden mx-auto max-w-3xl space-y-4"></section>
+  </main>
+</div>
+
+<!-- MODAL API KEY -->
+<div id="m-api" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 p-4">
+  <div class="w-full max-w-md space-y-4 rounded-2xl bg-white p-6">
+    <div class="flex items-center justify-between"><h2 class="text-xl font-bold">Pengaturan API Key</h2><button id="m-x" class="text-2xl leading-none text-slate-400">&times;</button></div>
+    <p class="text-sm text-slate-600">Masukkan Google Gemini API Key Anda. Kunci disimpan hanya di browser ini (localStorage) dan hanya dikirim ke Google.</p>
+    <div><input id="key" type="password" class="in" placeholder="API Key"><label class="mt-1 flex items-center gap-2 text-sm text-slate-600"><input id="showkey" type="checkbox"> Tampilkan karakter</label></div>
+    <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" class="block text-sm text-blue-700 underline">Dapatkan API Key gratis di Google AI Studio</a>
+    <div><label class="lb">Model AI</label>
+      <select id="model" class="in"></select>
+      <input id="custom" class="in mt-2 hidden" placeholder="Kode model, contoh: gemini-3.8-flash"></div>
+    <p id="m-msg" class="min-h-5 text-sm"></p>
+    <div class="flex gap-2"><button id="m-save" class="btn b1 flex-1 justify-center">Simpan API Key</button><button id="m-test" class="btn b2">Tes koneksi</button></div>
+  </div>
+</div>
+<div id="toast" class="fixed bottom-4 right-4 hidden rounded-lg bg-board px-4 py-2 text-sm text-white"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<script src="js/core.js"></script>
+<script src="js/figural.js"></script>
+<script src="js/umum-skd.js"></script>
+<script src="js/generate.js"></script>
+<script src="js/editor.js"></script>
+<script src="js/export.js"></script>
+<script src="js/riwayat.js"></script>
+<script src="js/kerja.js"></script>
+<script src="js/tka.js"></script>
+<script src="js/tka-bi.js"></script>
+<script src="js/tka-osn.js"></script>
+<script src="js/main.js"></script>
+<script src="js/bank.js"></script>
+</body>
+</html>
