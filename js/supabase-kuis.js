@@ -74,7 +74,6 @@ const KuisSB = {
         body: payload
       });
     } catch (err) {
-      // Cadangan jika kolom "meta" di tabel kuis_room belum ada di skema database
       if (/meta/i.test(err.message)) {
         await this.req('kuis_room', {
           method: 'POST',
@@ -444,7 +443,6 @@ function renderKuisTab() {
         const soalList = room.soal || [];
         if (!soalList.length) throw new Error('Paket soal di room ini kosong.');
 
-        // Langsung mulai mengerjakan dengan durasi terkunci dari guru (tanpa layar ubah durasi oleh siswa)
         Object.assign(K, {
           q: soalList,
           meta: { ...(room.meta || {}), judul: judulRoom, durasi: durMenit },
@@ -534,7 +532,7 @@ async function renderHasilSupabase(filterKode = '') {
   }
 }
 
-// Kaitkan ke navigasi, mode akses & penyimpanan hasil kuis
+// Kaitkan ke navigasi, Bank Soal, mode akses & penyimpanan hasil kuis
 (function hookSupabaseKuis() {
   const origView = window.view;
   if (typeof origView === 'function') {
@@ -544,6 +542,8 @@ async function renderHasilSupabase(filterKode = '') {
       }
       origView(v);
       applyAksesLayout();
+      if (v === 'bank' && typeof bankRender === 'function') bankRender();
+      if (v === 'riwayat' && typeof hist === 'function') hist();
       if (v === 'kuis') renderKuisTab();
       if (v === 'hasil') renderHasilSupabase();
     };
@@ -584,6 +584,17 @@ async function renderHasilSupabase(filterKode = '') {
   }
 
   document.addEventListener('DOMContentLoaded', () => {
+    const saveBtn = document.querySelector('#save');
+    if (saveBtn && typeof bankSave === 'function') {
+      saveBtn.onclick = async () => {
+        await bankSave();
+        const secBank = document.querySelector('#v-bank');
+        if (secBank && !secBank.classList.contains('hidden') && typeof bankRender === 'function') {
+          bankRender();
+        }
+      };
+    }
+
     const mode = getAksesMode();
     if (!mode) {
       bukaGerbangMode();
