@@ -7,7 +7,7 @@ const norm=s=>String(s??'').trim().toLowerCase().replace(/\s+/g,' ');
 const keyOf=q=>q.type==='kat'?(q.items||[]).map(it=>LB(q)[it.a]).join(', '):q.type==='tkp'?(q.options||[]).map(o=>`${o.k}=${o.score}`).join(', '):q.type==='jodoh'?(q.pairs||[]).map((_,i,p)=>`${i+1}-${String.fromCharCode(65+(i-1+p.length)%p.length)}`).join(', '):[].concat(q.answer??'').join(', ');
 const kdone=x=>{const v=K.ans[x];return Array.isArray(v)?v.some(Boolean):!!v};
 function grade(q,a){
-  if(K.meta&&K.meta.osn&&['pg','isian','uraian'].includes(q.type)&&typeof osnGrade==='function')return osnGrade(q,a);
+  if(K.meta&&K.meta.osn&&['pg','isian','uraian'].includes(q.type))return osnGrade(q,a);
   const W=q.sub?5:1,t=q.type;
   if(t==='tkp'){const o=(q.options||[]).find(x=>x.k===a);return{p:o?+o.score||0:0,m:5}}
   if(t==='uraian')return{p:0,m:0};
@@ -15,7 +15,7 @@ function grade(q,a){
   if(t==='pgk'){const k=[].concat(q.answer).map(x=>String(x).toUpperCase()).sort().join(),u=[...(a||[])].sort().join();return{p:u&&u===k?W:0,m:W}}
   if(t==='kat'){const L=(q.items||[]).length,c=(q.items||[]).filter((it,j)=>(a||[])[j]===it.a+1).length;return{p:L?c/L:0,m:1}}
   if(t==='jodoh'){const L=(q.pairs||[]).length,c=(a||[]).filter((x,i)=>x===String.fromCharCode(65+(i-1+L)%L)).length;return{p:W*c/L,m:W}}
-  return{p:typeof isianOK==='function'&&isianOK(q,a)?W:0,m:W};
+  return{p:isianOK(q,a)?W:0,m:W};
 }
 function startK(q,meta){
   if(!q.length)return toast('Belum ada soal.');
@@ -26,20 +26,16 @@ function startK(q,meta){
 }
 function kview(){
   const q=K.q[K.i],a=K.ans[K.i],L=(q.pairs||[]).length,ls=[...Array(L)].map((_,x)=>String.fromCharCode(65+x));let b='';
-  if(q.isFigural&&Array.isArray(q.optSvgs)&&typeof Figural!=='undefined'){
+  if(q.isFigural&&Array.isArray(q.optSvgs)){
     b=`<div class="grid grid-cols-2 sm:grid-cols-5 gap-2">${q.options.map((o,idx)=>`<label class="flex flex-col items-center cursor-pointer gap-1 rounded-lg border p-2 ${a===o.k?'border-board bg-emerald-50':''}"><input type="radio" name="o" ${a===o.k?'checked':''} onchange="ka('${o.k}')"><div>${q.optSvgs[idx]||''}</div><span class="font-bold text-xs">${o.k}</span></label>`).join('')}</div>`;
   }
-  else if(q.type==='pg'||q.type==='tkp')b=(q.options||[]).map(o=>`<label class="flex cursor-pointer gap-2 rounded-lg border p-3 ${a===o.k?'border-board bg-emerald-50':''}"><input type="radio" name="o" ${a===o.k?'checked':''} onchange="ka('${o.k}')"><span>${o.k}. ${esc(o.t)}</span></label>`).join('');
-  else if(q.type==='pgk')b=(q.options||[]).map(o=>`<label class="flex cursor-pointer gap-2 rounded-lg border p-3"><input type="checkbox" ${(a||[]).includes(o.k)?'checked':''} onchange="kc('${o.k}',this.checked)"><span>${o.k}. ${esc(o.t)}</span></label>`).join('');
-  else if(q.type==='kat'&&typeof katIn==='function')b=katIn(q,a);
-  else if(q.type==='jodoh')b=`<div class="space-y-1 text-sm">${ls.map((l,x)=>`<div>${l}. ${esc(q.pairs[(x+1)%L].r)}</div>`).join('')}</div>`+q.pairs.map((x,i)=>`<div class="flex items-center gap-2"><span class="flex-1">${i+1}. ${esc(x.l)}</span><select class="in w-24" onchange="kj(${i},this.value)"><option value="">-</option>${ls.map(l=>`<option ${(a||[])[i]===l?'selected':''}>${l}</option>`).join('')}</select></div>`).join('');
-  else b=q.type==='isian'&&q.blanks&&q.blanks.length>1&&typeof blanksIn==='function'?blanksIn(q,a):q.type==='isian'?`<input class="in" value="${esc(a)}" oninput="kt(this.value)">`:`<textarea rows="5" class="in" oninput="kt(this.value)">${esc(a)}</textarea>`;
+  else if(q.type==='pg'||q.type==='tkp')b=q.options.map(o=>`<label class="flex cursor-pointer gap-2 rounded-lg border p-3 ${a===o.k?'border-board bg-emerald-50':''}"><input type="radio" name="o" ${a===o.k?'checked':''} onchange="ka('${o.k}')"><span>${o.k}. ${esc(o.t)}</span></label>`).join('');
+  else if(q.type==='pgk')b=q.options.map(o=>`<label class="flex cursor-pointer gap-2 rounded-lg border p-3"><input type="checkbox" ${(a||[]).includes(o.k)?'checked':''} onchange="kc('${o.k}',this.checked)"><span>${o.k}. ${esc(o.t)}</span></label>`).join('');
+  else if(q.type==='kat')b=katIn(q,a);else if(q.type==='jodoh')b=`<div class="space-y-1 text-sm">${ls.map((l,x)=>`<div>${l}. ${esc(q.pairs[(x+1)%L].r)}</div>`).join('')}</div>`+q.pairs.map((x,i)=>`<div class="flex items-center gap-2"><span class="flex-1">${i+1}. ${esc(x.l)}</span><select class="in w-24" onchange="kj(${i},this.value)"><option value="">-</option>${ls.map(l=>`<option ${(a||[])[i]===l?'selected':''}>${l}</option>`).join('')}</select></div>`).join('');
+  else b=q.type==='isian'&&q.blanks&&q.blanks.length>1?blanksIn(q,a):q.type==='isian'?`<input class="in" value="${esc(a)}" oninput="kt(this.value)">`:`<textarea rows="5" class="in" oninput="kt(this.value)">${esc(a)}</textarea>`;
   const grid=K.q.map((_,x)=>`<button class="h-8 w-8 rounded text-xs ${x===K.i?'bg-board text-white':kdone(x)?'bg-chalk':'bg-slate-200'}" onclick="kg(${x})">${x+1}</button>`).join('');
-  const stimHtml=typeof stimBox==='function'?stimBox(K.q,q):'';
-  const figHtml=q.isFigural&&typeof Figural!=='undefined'&&typeof Figural.renderLead==='function'?Figural.renderLead(q):'';
-  const chartHtml=q.chart&&typeof chartHTML==='function'?chartHTML(q.chart):'';
-  $('#v-kerja').innerHTML=`<div class="card flex items-center justify-between"><b>${esc(K.meta.judul)}</b><span>Sisa waktu <b id="k-t" class="text-lg">${fmt(K.left)}</b></span></div>${stimHtml}<div class="card"><div class="mb-1 text-xs text-slate-500">Soal ${K.i+1} dari ${K.q.length}${q.sub&&typeof SN!=='undefined'?' | '+SN[q.sub]:''}</div><div class="mb-3">${esc(q.text)}</div>${figHtml}${chartHtml}<div class="space-y-2">${b}</div><div class="mt-4 flex gap-2"><button class="btn b2" onclick="kg(${K.i-1})" ${K.i?'':'disabled'}>Sebelumnya</button><button class="btn b2" onclick="kg(${K.i+1})" ${K.i<K.q.length-1?'':'disabled'}>Berikutnya</button><button class="btn b1 ml-auto" onclick="kf()">Selesai</button></div></div><div class="card flex flex-wrap gap-1">${grid}</div>`;
-  if(typeof rm==='function')rm($('#v-kerja'));
+  $('#v-kerja').innerHTML=`<div class="card flex items-center justify-between"><b>${esc(K.meta.judul)}</b><span>Sisa waktu <b id="k-t" class="text-lg">${fmt(K.left)}</b></span></div>${stimBox(K.q,q)}<div class="card"><div class="mb-1 text-xs text-slate-500">Soal ${K.i+1} dari ${K.q.length}${q.sub?' | '+SN[q.sub]:''}</div><div class="mb-3">${esc(q.text)}</div>${q.isFigural?Figural.renderLead(q):''}${q.chart?chartHTML(q.chart):''}<div class="space-y-2">${b}</div><div class="mt-4 flex gap-2"><button class="btn b2" onclick="kg(${K.i-1})" ${K.i?'':'disabled'}>Sebelumnya</button><button class="btn b2" onclick="kg(${K.i+1})" ${K.i<K.q.length-1?'':'disabled'}>Berikutnya</button><button class="btn b1 ml-auto" onclick="kf()">Selesai</button></div></div><div class="card flex flex-wrap gap-1">${grid}</div>`;
+  rm($('#v-kerja'));
 }
 const kg=x=>{if(x>=0&&x<K.q.length){K.i=x;kview()}};
 const ka=v=>{K.ans[K.i]=v;kview()};
@@ -50,7 +46,7 @@ const kf=()=>{const u=K.q.filter((_,x)=>!kdone(x)).length;if(confirm(u?`${u} soa
 const ut=(q,a)=>a==null||a===''||(Array.isArray(a)&&!a.some(Boolean))?'(kosong)':Array.isArray(a)?(q.type==='isian'?a.map(x=>x||'-'):q.type==='kat'?a.map(x=>LB(q)[x-1]||'?'):q.type==='jodoh'?a.map((x,i)=>`${i+1}-${x||'?'}`):a).join(', '):a;
 function fin(){
   clearInterval(K.t);removeEventListener('beforeunload',warn);
-  if(K.meta&&K.meta.osn&&typeof finOSN==='function')return finOSN();
+  if(K.meta.osn)return finOSN();
   const g=K.q.map((q,i)=>grade(q,K.ans[i])),grp={};
   K.q.forEach((q,i)=>{const o=grp[q.sub||'umum']??={p:0,m:0};o.p+=g[i].p;o.m+=g[i].m});
   const r=n=>Math.round(n*100)/100;
@@ -61,10 +57,7 @@ function fin(){
   const bars=(t,key)=>{const A={};K.q.forEach((q,i)=>{if(q[key]){const o=A[q[key]]??={p:0,m:0};o.p+=g[i].p;o.m+=g[i].m}});return Object.keys(A).length?`<div class="card text-sm"><h3 class="mb-2 font-bold">${t}</h3>${Object.entries(A).sort((x,y)=>(x[1].p/x[1].m||0)-(y[1].p/y[1].m||0)).map(([a,o])=>{const pc=o.m?Math.round(o.p/o.m*100):0;return`<div class="mb-1"><div class="flex justify-between"><span>${esc(a)}</span><span>${pc}% (${r(o.p)}/${o.m})</span></div><div class="h-2 rounded bg-slate-200"><div class="h-2 rounded bg-chalk" style="width:${pc}%"></div></div></div>`}).join('')}</div>`:''};
   const an=bars('Analisis per aspek (terlemah di atas)','aspek')+(K.meta.tka?bars(K.meta.bi?'Analisis per kompetensi':'Analisis per level kognitif','level'):'');
   const att=LS.g('attempts',[]);att.unshift({date:new Date().toISOString(),judul:K.meta.judul,ringkas:lines.join(' | ')});LS.s('attempts',att.slice(0,50));
-  $('#v-kerja').innerHTML=`<div class="card space-y-2"><h2 class="text-lg font-bold">Hasil: ${esc(K.meta.judul)}</h2>${lines.map(l=>`<div class="font-medium">${esc(l)}</div>`).join('')}${man?`<p class="text-sm text-slate-600">${man} soal uraian tidak dinilai otomatis, cocokkan dengan kunci di bawah.</p>`:''}${K.meta.skd?'<p class="text-sm text-slate-600">Skor SKD: TWK dan TIU 5 poin per jawaban benar, TKP 1 sampai 5 sesuai opsi. Ambang batas bisa berubah, cek ketentuan resmi terbaru.</p>':''}<div class="flex gap-2"><button class="btn b1" onclick="startK(K.q,K.meta)">Ulangi</button><button class="btn b2" onclick="view('buat')">Kembali ke soal</button></div></div>${an}`+K.q.map((q,i)=>`${q.stim&&typeof stimBox==='function'?stimBox(K.q,q):''}<div class="card space-y-1 text-sm"><div><b>${i+1}.</b> ${esc(q.text)}</div>${q.isFigural&&typeof Figural!=='undefined'&&typeof Figural.fullBlockHTML==='function'?Figural.fullBlockHTML(q):''}${q.chart&&typeof chartHTML==='function'?chartHTML(q.chart):''}${q.isFigural?'':(q.options||[]).map(o=>`<div class="ml-4">${o.k}. ${esc(o.t)}${q.type==='tkp'?' (skor '+o.score+')':''}</div>`).join('')}<div>Jawaban Anda: <b>${esc(ut(q,K.ans[i]))}</b> | Kunci: <b>${esc(keyOf(q))}</b> | Poin: ${g[i].m?r(g[i].p)+'/'+g[i].m:'nilai manual'}</div>${q.explanation?`<div class="rounded bg-slate-50 p-2">Pembahasan: ${esc(q.explanation)}</div>`:''}</div>`).join('');
-  if(typeof rm==='function')rm($('#v-kerja'));scrollTo(0,0);
+  $('#v-kerja').innerHTML=`<div class="card space-y-2"><h2 class="text-lg font-bold">Hasil: ${esc(K.meta.judul)}</h2>${lines.map(l=>`<div class="font-medium">${esc(l)}</div>`).join('')}${man?`<p class="text-sm text-slate-600">${man} soal uraian tidak dinilai otomatis, cocokkan dengan kunci di bawah.</p>`:''}${K.meta.skd?'<p class="text-sm text-slate-600">Skor SKD: TWK dan TIU 5 poin per jawaban benar, TKP 1 sampai 5 sesuai opsi. Ambang batas bisa berubah, cek ketentuan resmi terbaru.</p>':''}<div class="flex gap-2"><button class="btn b1" onclick="startK(K.q,K.meta)">Ulangi</button><button class="btn b2" onclick="view('buat')">Kembali ke soal</button></div></div>${an}`+K.q.map((q,i)=>`${q.stim?stimBox(K.q,q):''}<div class="card space-y-1 text-sm"><div><b>${i+1}.</b> ${esc(q.text)}</div>${q.isFigural?Figural.fullBlockHTML(q):''}${q.chart?chartHTML(q.chart):''}${q.isFigural?'':(q.options||[]).map(o=>`<div class="ml-4">${o.k}. ${esc(o.t)}${q.type==='tkp'?' (skor '+o.score+')':''}</div>`).join('')}<div>Jawaban Anda: <b>${esc(ut(q,K.ans[i]))}</b> | Kunci: <b>${esc(keyOf(q))}</b> | Poin: ${g[i].m?r(g[i].p)+'/'+g[i].m:'nilai manual'}</div>${q.explanation?`<div class="rounded bg-slate-50 p-2">Pembahasan: ${esc(q.explanation)}</div>`:''}</div>`).join('');
+  rm($('#v-kerja'));scrollTo(0,0);
 }
 function atts(){const a=LS.g('attempts',[]);$('#atts').innerHTML=a.length?'<h2 class="text-lg font-bold">Riwayat pengerjaan (di browser ini)</h2>'+a.map(x=>`<div class="card text-sm"><b>${esc(x.judul)}</b> | ${new Date(x.date).toLocaleString('id-ID')}<div>${esc(x.ringkas)}</div></div>`).join(''):''}
-```[cite: 8]
-
-Silakan salin isi di atas ke **`js/kerja.js`** (dan pastikan **`js/supabase-kuis.js`** juga sudah memakai versi perbaikannya), lalu muat ulang halaman di browser (`Ctrl + F5`)[cite: 3, 8, 9].
