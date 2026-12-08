@@ -116,18 +116,47 @@ async function bankSave(){
   }catch(e){toast('Gagal menyimpan: '+(e&&e.message||e))}}
 async function bankExport(){await BK.refresh();dl('bank-soal-'+new Date().toISOString().slice(0,10)+'.json','application/json',JSON.stringify({app:'pembuat-soal',versi:2,tanggal:new Date().toISOString(),sets:BK.cache}));LS.s('bank_lastexp',new Date().toISOString());bankInfo()}
 async function bankImport(file){
+  let d;
   try{
-    const d=JSON.parse(await file.text()),arr=Array.isArray(d)?d:d.sets;if(!Array.isArray(arr))throw 0;
-    await BK.refresh();const have=new Set(BK.cache.map(x=>x.id));let add=0,skip=0;
-    for(const h of arr){if(!h||!Array.isArray(h.q))continue;let id=String(h.id??uid());if(/^\d+$/.test(id))id='m'+id;if(have.has(id)){skip++;continue}
-      await BK.put({id,date:h.date||(h.meta&&h.meta.date)||new Date().toISOString(),meta:h.meta||{},q:h.q});have.add(id);add++}
-    toast(`${add} paket ditambahkan${skip?`, ${skip} dilewati (sudah ada)`:''}.`);bankRender()
-  }catch{toast('File cadangan tidak valid.')}}
+    d=JSON.parse(await file.text());
+  }catch(e){
+    console.error('Gagal parse JSON impor:',e);
+    return toast('File cadangan tidak valid (format JSON rusak).');
+  }
+  const arr=Array.isArray(d)?d:(d&&Array.isArray(d.sets)?d.sets:null);
+  if(!arr)return toast('File cadangan tidak valid (struktur paket tidak ditemukan).');
+  try{
+    await BK.refresh();
+    const have=new Set(BK.cache.map(x=>x.id));
+    let add=0,skip=0,invalid=0;
+    for(const h of arr){
+      if(!h||!Array.isArray(h.q)){invalid++;continue}
+      let id=String(h.id??uid());
+      if(/^\d+$/.test(id))id='m'+id;
+      if(have.has(id)){skip++;continue}
+      await BK.put({id,date:h.date||(h.meta&&h.meta.date)||new Date().toISOString(),meta:h.meta||{},q:h.q});
+      have.add(id);
+      add++;
+    }
+    await bankRender();
+    const notes=[];
+    if(skip)notes.push(`${skip} dilewati (sudah ada)`);
+    if(invalid)notes.push(`${invalid} paket dilewati (format soal tidak sesuai)`);
+    toast(`${add} paket ditambahkan${notes.length?', '+notes.join(', '):''}.`);
+  }catch(e){
+    console.error('Gagal impor ke Bank Soal:',e);
+    toast('Gagal mengimpor: '+(e&&e.message||e));
+  }
+}
 /* pemasangan tombol */
 document.addEventListener('DOMContentLoaded',()=>{
-  $('#save').onclick=bankSave;$('#h-exp').onclick=bankExport;$('#h-imp').onchange=async e=>{if(e.target.files[0])await bankImport(e.target.files[0]);e.target.value=''};
+  const on=(sel,fn)=>{const el=$(sel);if(el)fn(el)};
+  on('#save',el=>el.onclick=bankSave);
+  on('#h-exp',el=>el.onclick=bankExport);
+  on('#h-imp',el=>el.onchange=async e=>{if(e.target.files[0])await bankImport(e.target.files[0]);e.target.value=''});
   const f=()=>{BK.sel.clear();BK.lim=100;bkList()};
-  $('#bk-q').oninput=f;['#bk-ver','#bk-tag',...FIL.map(k=>'#bk-'+k)].forEach(id=>$(id).onchange=f);
-  $('#bk-reset').onclick=()=>{['#bk-q','#bk-ver','#bk-tag',...FIL.map(k=>'#bk-'+k)].forEach(i=>{$(i).value=''});f()};
-  $('#bk-more').onclick=()=>{BK.lim+=100;bkList()};
+  on('#bk-q',el=>el.oninput=f);
+  ['#bk-ver','#bk-tag',...FIL.map(k=>'#bk-'+k)].forEach(id=>on(id,el=>el.onchange=f));
+  on('#bk-reset',el=>el.onclick=()=>{['#bk-q','#bk-ver','#bk-tag',...FIL.map(k=>'#bk-'+k)].forEach(i=>{const x=$(i);if(x)x.value=''});f()});
+  on('#bk-more',el=>el.onclick=()=>{BK.lim+=100;bkList()});
 });
