@@ -234,7 +234,7 @@ function ensureGerbangModal() {
     modal.classList.add('hidden');
     applyAksesLayout();
     if (typeof view === 'function') view('kuis');
-    renderKuisTab();
+    else renderKuisTab();
   };
 
   return modal;
@@ -273,9 +273,13 @@ function applyAksesLayout() {
   }
 
   if (isSiswa) {
-    const sec = $('#v-kuis');
-    if (sec && sec.classList.contains('hidden')) {
-      $$('main>section').forEach(s => s.classList.toggle('hidden', s.id !== 'v-kuis'));
+    const secKerja = document.querySelector('#v-kerja');
+    const isKerjaActive = secKerja && !secKerja.classList.contains('hidden');
+    if (!isKerjaActive) {
+      const sec = document.querySelector('#v-kuis');
+      if (sec && sec.classList.contains('hidden')) {
+        document.querySelectorAll('main>section').forEach(s => s.classList.toggle('hidden', s.id !== 'v-kuis'));
+      }
     }
   }
 }
@@ -446,12 +450,12 @@ async function renderKuisTab() {
   if (joinBtn) {
     joinBtn.onclick = async () => {
       const msg = document.getElementById('sb-join-msg');
-      msg.textContent = '';
-      const nama = (document.getElementById('sb-nama').value || '').trim();
-      const kelas = (document.getElementById('sb-kelas').value || '').trim();
-      const kode = (document.getElementById('sb-kode-in').value || '').trim().toUpperCase();
-      if (!nama) { msg.textContent = 'Nama siswa wajib diisi.'; return; }
-      if (!kode) { msg.textContent = 'Kode room wajib diisi.'; return; }
+      if (msg) msg.textContent = '';
+      const nama = (document.getElementById('sb-nama')?.value || '').trim();
+      const kelas = (document.getElementById('sb-kelas')?.value || '').trim();
+      const kode = (document.getElementById('sb-kode-in')?.value || '').trim().toUpperCase();
+      if (!nama) { if (msg) msg.textContent = 'Nama siswa wajib diisi.'; return; }
+      if (!kode) { if (msg) msg.textContent = 'Kode room wajib diisi.'; return; }
 
       joinBtn.disabled = true;
       joinBtn.textContent = 'Memuat soal...';
@@ -476,25 +480,32 @@ async function renderKuisTab() {
           durasi: durMenit
         };
 
-        Object.assign(K, {
-          q: soalList,
-          meta: { ...(room.meta || {}), judul: judulRoom, durasi: durMenit },
-          ans: soalList.map(() => null),
-          i: 0,
-          left: durMenit * 60
-        });
-        clearInterval(K.t);
+        if (typeof K === 'object' && K !== null) {
+          Object.assign(K, {
+            q: soalList,
+            meta: { ...(room.meta || {}), judul: judulRoom, durasi: durMenit },
+            ans: soalList.map(() => null),
+            i: 0,
+            left: durMenit * 60
+          });
+          clearInterval(K.t);
+          K.t = setInterval(() => {
+            K.left--;
+            const e = $('#k-t');
+            if (e) e.textContent = fmt(K.left);
+            if (K.left <= 0 && typeof fin === 'function') fin();
+          }, 1000);
+        }
+
         if (typeof view === 'function') view('kerja');
-        K.t = setInterval(() => {
-          K.left--;
-          const e = $('#k-t');
-          if (e) e.textContent = fmt(K.left);
-          if (K.left <= 0) fin();
-        }, 1000);
-        addEventListener('beforeunload', warn);
+        else {
+          document.querySelectorAll('main>section').forEach(s => s.classList.toggle('hidden', s.id !== 'v-kerja'));
+        }
+        if (typeof warn === 'function') addEventListener('beforeunload', warn);
         if (typeof kview === 'function') kview();
       } catch (err) {
-        msg.textContent = err.message;
+        if (msg) msg.textContent = err.message || 'Gagal memuat soal.';
+      } finally {
         joinBtn.disabled = false;
         joinBtn.innerHTML = '<i data-lucide="play"></i>Mulai Kuis Online';
         if (window.lucide) lucide.createIcons();
@@ -575,6 +586,10 @@ async function renderHasilSupabase(filterKode = '') {
       }
       origView(v);
       applyAksesLayout();
+      if (v === 'kerja') {
+        const secKerja = document.querySelector('#v-kerja');
+        if (secKerja) secKerja.classList.remove('hidden');
+      }
       if (v === 'riwayat' && typeof bankRender === 'function') bankRender();
       if (v === 'kuis') renderKuisTab();
       if (v === 'hasil') renderHasilSupabase();
