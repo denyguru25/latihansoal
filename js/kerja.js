@@ -70,6 +70,3 @@ function fin(){
   if(typeof rm==='function')rm($('#v-kerja'));scrollTo(0,0);
 }
 function atts(){const a=LS.g('attempts',[]);$('#atts').innerHTML=a.length?'<h2 class="text-lg font-bold">Riwayat pengerjaan (di browser ini)</h2>'+a.map(x=>`<div class="card text-sm"><b>${esc(x.judul)}</b> | ${new Date(x.date).toLocaleString('id-ID')}<div>${esc(x.ringkas)}</div></div>`).join(''):''}
-```[cite: 3, 8, 12, 14]
-
-Silakan pasang keduanya lalu refresh halaman (`Ctrl + F5`) dan coba langsung masuk lewat **Mode Siswa** dari halaman awal. Bagaimana hasilnya sekarang?
