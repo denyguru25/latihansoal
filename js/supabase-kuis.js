@@ -18,14 +18,28 @@ const KuisSB = {
       'Content-Type': 'application/json'
     };
     if (opts.prefer) headers['Prefer'] = opts.prefer;
-    const res = await fetch(`${SB_URL}/rest/v1/${table}${qs}`, {
-      method,
-      headers,
-      body: opts.body ? JSON.stringify(opts.body) : undefined
-    });
-    const text = await res.text();
-    if (!res.ok) throw new Error(text || `HTTP ${res.status}`);
-    return text ? JSON.parse(text) : null;
+
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 10000);
+
+    try {
+      const res = await fetch(`${SB_URL}/rest/v1/${table}${qs}`, {
+        method,
+        headers,
+        body: opts.body ? JSON.stringify(opts.body) : undefined,
+        signal: ctrl.signal
+      });
+      const text = await res.text();
+      if (!res.ok) throw new Error(text || `HTTP ${res.status}`);
+      return text ? JSON.parse(text) : null;
+    } catch (err) {
+      if (err.name === 'AbortError') {
+        throw new Error('Koneksi ke server kuis terlalu lama (timeout 10 detik).');
+      }
+      throw err;
+    } finally {
+      clearTimeout(timer);
+    }
   },
 
   makeCode() {
@@ -297,7 +311,7 @@ function renderGuruRoomCard(lastRoom, sourceOpts) {
       <p class="text-sm text-slate-600">Atur durasi manual dan publikasikan paket soal ke Supabase agar siswa bisa masuk lewat kode room.</p>
       ${sourceOpts.length
         ? `<div><label class="lb">Pilih Paket Soal</label><select id="sb-src" class="in">${sourceOpts.join('')}</select></div>`
-        : `<p class="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">Belum ada soal di editor maupun riwayat. Buat soal dulu di menu <b>Buat Soal</b>.</p>`
+        : `<p class="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">Belum ada soal di editor maupun Bank Soal. Buat soal dulu di menu <b>Buat Soal</b>.</p>`
       }
       <div><label class="lb">Judul Kuis (opsional)</label><input id="sb-judul" class="in" placeholder="Kosongkan untuk memakai judul paket soal"></div>
       <div>
@@ -309,11 +323,16 @@ function renderGuruRoomCard(lastRoom, sourceOpts) {
   `;
 }
 
-function renderKuisTab() {
+async function renderKuisTab() {
   const box = $('#v-kuis');
   if (!box) return;
 
   const isSiswa = getAksesMode() === 'siswa';
+  if (!isSiswa && typeof BK !== 'undefined' && typeof BK.refresh === 'function') {
+    try { await BK.refresh(); } catch {}
+  }
+
+  const bankSets = (!isSiswa && typeof BK !== 'undefined' && Array.isArray(BK.cache)) ? BK.cache : [];
   const savedHist = LS.g('hist', []);
   const hasCurrent = Array.isArray(S?.q) && S.q.length > 0;
   const lastRoom = isSiswa ? null : KuisSB.getLastGuruRoom();
@@ -322,6 +341,10 @@ function renderKuisTab() {
   if (hasCurrent) {
     sourceOpts.push(`<option value="current">Soal aktif di editor (${esc(S.meta?.judul || 'Tanpa judul')} - ${S.q.length} soal)</option>`);
   }
+  bankSets.forEach((b, idx) => {
+    const grp = typeof bkGrupOf === 'function' ? bkGrupOf(b) : '';
+    sourceOpts.push(`<option value="bank:${idx}">Bank Soal${grp ? ` [${esc(grp)}]` : ''}: ${esc(b.meta?.judul || 'Tanpa judul')} (${(b.q || []).length} soal)</option>`);
+  });
   savedHist.forEach((h, idx) => {
     sourceOpts.push(`<option value="hist:${idx}">Riwayat tersimpan: ${esc(h.meta?.judul || 'Tanpa judul')} (${(h.q || []).length} soal)</option>`);
   });
@@ -396,6 +419,10 @@ function renderKuisTab() {
         if (val === 'current') {
           paketQ = S.q;
           paketMeta = S.meta || {};
+        } else if (val.startsWith('bank:')) {
+          const item = bankSets[+val.split(':')[1]];
+          paketQ = item?.q || [];
+          paketMeta = item?.meta || {};
         } else if (val.startsWith('hist:')) {
           const item = savedHist[+val.split(':')[1]];
           paketQ = item?.q || [];
@@ -405,7 +432,7 @@ function renderKuisTab() {
         const finalMeta = { ...paketMeta, judul: customTitle || paketMeta.judul || 'Kuis Online', durasi: durVal };
         const room = await KuisSB.createRoom(finalMeta.judul, finalMeta, paketQ, durVal);
         toast(`Kode room ${room.kode} (${durVal} menit) berhasil dibuat.`);
-        renderKuisTab();
+        await renderKuisTab();
       } catch (err) {
         toast('Gagal membuat room: ' + err.message);
         createBtn.disabled = false;
@@ -424,6 +451,7 @@ function renderKuisTab() {
       const kelas = (document.getElementById('sb-kelas').value || '').trim();
       const kode = (document.getElementById('sb-kode-in').value || '').trim().toUpperCase();
       if (!nama) { msg.textContent = 'Nama siswa wajib diisi.'; return; }
+      if (!kode) { msg.textContent = 'Kode room wajib diisi.'; return; }
 
       joinBtn.disabled = true;
       joinBtn.textContent = 'Memuat soal...';
@@ -432,6 +460,14 @@ function renderKuisTab() {
         const durMenit = Math.max(1, parseInt(room.durasi ?? room.meta?.durasi, 10) || 30);
         const judulRoom = room.judul || room.meta?.judul || 'Kuis Online';
 
+        let soalList = room.soal || [];
+        if (typeof soalList === 'string') {
+          try { soalList = JSON.parse(soalList); } catch { soalList = []; }
+        }
+        if (!Array.isArray(soalList) || !soalList.length) {
+          throw new Error('Paket soal di room ini kosong.');
+        }
+
         KuisSB.room = {
           kode: room.kode,
           nama_siswa: nama,
@@ -439,9 +475,6 @@ function renderKuisTab() {
           judul: judulRoom,
           durasi: durMenit
         };
-
-        const soalList = room.soal || [];
-        if (!soalList.length) throw new Error('Paket soal di room ini kosong.');
 
         Object.assign(K, {
           q: soalList,
@@ -459,7 +492,7 @@ function renderKuisTab() {
           if (K.left <= 0) fin();
         }, 1000);
         addEventListener('beforeunload', warn);
-        kview();
+        if (typeof kview === 'function') kview();
       } catch (err) {
         msg.textContent = err.message;
         joinBtn.disabled = false;
@@ -542,8 +575,7 @@ async function renderHasilSupabase(filterKode = '') {
       }
       origView(v);
       applyAksesLayout();
-      if (v === 'bank' && typeof bankRender === 'function') bankRender();
-      if (v === 'riwayat' && typeof hist === 'function') hist();
+      if (v === 'riwayat' && typeof bankRender === 'function') bankRender();
       if (v === 'kuis') renderKuisTab();
       if (v === 'hasil') renderHasilSupabase();
     };
@@ -588,9 +620,9 @@ async function renderHasilSupabase(filterKode = '') {
     if (saveBtn && typeof bankSave === 'function') {
       saveBtn.onclick = async () => {
         await bankSave();
-        const secBank = document.querySelector('#v-bank');
+        const secBank = document.querySelector('#v-riwayat');
         if (secBank && !secBank.classList.contains('hidden') && typeof bankRender === 'function') {
-          bankRender();
+          await bankRender();
         }
       };
     }
